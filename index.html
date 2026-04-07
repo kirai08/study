@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study App 完全版</title>
+
+<link rel="apple-touch-icon" href="icon.png">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+  margin: 0;
+  font-family: sans-serif;
+  background: #111;
+  color: white;
+}
+
+.page {
+  display: none;
+  padding: 20px;
+}
+
+.active {
+  display: block;
+}
+
+nav {
+  position: fixed;
+  bottom: 0;
+  width: 100%;
+  display: flex;
+  background: #222;
+}
+
+nav button {
+  flex: 1;
+  padding: 10px;
+  background: none;
+  border: none;
+  color: white;
+}
+
+input, select, button {
+  margin: 5px 0;
+  padding: 8px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- 🏠 ホーム -->
+<div id="home" class="page active">
+  <h2>ホーム</h2>
+  <p id="totalTime">合計勉強時間: 0分</p>
+</div>
+
+<!-- 📊 記録 -->
+<div id="record" class="page">
+  <h2>勉強記録</h2>
+
+  <input id="subject" placeholder="教科">
+  <input id="minutes" type="number" placeholder="分">
+  <button onclick="addRecord()">追加</button>
+
+  <ul id="recordList"></ul>
+</div>
+
+<!-- 📈 グラフ -->
+<div id="graph" class="page">
+  <h2>グラフ</h2>
+  <canvas id="chart"></canvas>
+</div>
+
+<!-- 📅 カレンダー -->
+<div id="calendarPage" class="page">
+  <h2>カレンダー & 予定</h2>
+
+  <input id="date" type="date">
+  <input id="planText" placeholder="予定内容">
+  <input id="planMinutes" type="number" placeholder="予定分">
+  <button onclick="addPlan()">予定追加</button>
+
+  <ul id="planList"></ul>
+</div>
+
+<!-- ⚙️ 設定 -->
+<div id="settings" class="page">
+  <h2>設定</h2>
+  <button onclick="resetData()">データリセット</button>
+</div>
+
+<!-- ナビ -->
+<nav>
+  <button onclick="showPage('home')">🏠</button>
+  <button onclick="showPage('record')">📊</button>
+  <button onclick="showPage('graph')">📈</button>
+  <button onclick="showPage('calendarPage')">📅</button>
+  <button onclick="showPage('settings')">⚙️</button>
+</nav>
+
+<script>
+let records = JSON.parse(localStorage.getItem("records")) || [];
+let plans = JSON.parse(localStorage.getItem("plans")) || [];
+
+function save() {
+  localStorage.setItem("records", JSON.stringify(records));
+  localStorage.setItem("plans", JSON.stringify(plans));
+}
+
+function showPage(id) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  updateUI();
+}
+
+function addRecord() {
+  let subject = document.getElementById("subject").value;
+  let minutes = Number(document.getElementById("minutes").value);
+
+  if (!subject || !minutes) return;
+
+  records.push({ subject, minutes, date: new Date().toISOString().split("T")[0] });
+  save();
+  updateUI();
+}
+
+function addPlan() {
+  let date = document.getElementById("date").value;
+  let text = document.getElementById("planText").value;
+  let minutes = Number(document.getElementById("planMinutes").value);
+
+  if (!date || !text) return;
+
+  plans.push({ date, text, minutes });
+  save();
+  updateUI();
+}
+
+function deletePlan(index) {
+  if (confirm("削除する？")) {
+    plans.splice(index, 1);
+    save();
+    updateUI();
+  }
+}
+
+function updateUI() {
+  // 合計
+  let total = records.reduce((sum, r) => sum + r.minutes, 0);
+  document.getElementById("totalTime").textContent = "合計勉強時間: " + total + "分";
+
+  // 記録
+  let list = document.getElementById("recordList");
+  list.innerHTML = "";
+  records.forEach(r => {
+    let li = document.createElement("li");
+    li.textContent = `${r.subject} ${r.minutes}分`;
+    list.appendChild(li);
+  });
+
+  // 予定
+  let pList = document.getElementById("planList");
+  pList.innerHTML = "";
+  plans.forEach((p, i) => {
+    let li = document.createElement("li");
+    li.innerHTML = `${p.date} ${p.text} (${p.minutes || 0}分)
+    <button onclick="deletePlan(${i})">削除</button>`;
+    pList.appendChild(li);
+  });
+
+  drawChart();
+}
+
+function drawChart() {
+  let ctx = document.getElementById("chart");
+
+  let data = {};
+  records.forEach(r => {
+    data[r.subject] = (data[r.subject] || 0) + r.minutes;
+  });
+
+  new Chart(ctx, {
+    type: 'pie',
+    data: {
+      labels: Object.keys(data),
+      datasets: [{
+        data: Object.values(data)
+      }]
+    }
+  });
+}
+
+function resetData() {
+  if (confirm("全部消す？")) {
+    records = [];
+    plans = [];
+    save();
+    updateUI();
+  }
+}
+
+updateUI();
+</script>
+
+</body>
+</html>
